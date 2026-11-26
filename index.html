@@ -1,0 +1,1024 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Word Search Grid — Daily Word Hunt</title>
+<meta name="description" content="Word Search Grid: a polished word-hunt puzzle game. Eight themes, three difficulties, endless generated grids — drag across the letters and find every hidden word.">
+<style>
+  /* ==========================================================
+     Word Search Grid — visual identity
+     Deep-navy stage (#101826), warm-orange brand accent
+     (#F28A24). Letters sit on a quiet slate board; found words
+     get translucent colour pills so the grid stays readable.
+     ========================================================== */
+  :root{
+    --bg:#101826;
+    --bg-deep:#0b111d;
+    --panel:#182338;
+    --panel-2:#1f2d47;
+    --panel-line:#2c3d5c;
+    --board:#141f31;
+    --text:#f4f7fc;
+    --muted:#9fb0c9;
+    --accent:#f28a24;
+    --accent-hi:#ffa94d;
+    --accent-deep:#c2610d;
+    --good:#43c98a;
+    --radius:16px;
+    --shadow:0 18px 44px rgba(0,0,0,.5);
+  }
+  *{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
+  html,body{height:100%;}
+  body{
+    background:
+      radial-gradient(900px 620px at 50% -12%, #24365a 0%, rgba(36,54,90,0) 60%),
+      radial-gradient(700px 500px at 88% 110%, rgba(242,138,36,.10) 0%, rgba(242,138,36,0) 55%),
+      linear-gradient(180deg, var(--bg) 0%, var(--bg-deep) 100%);
+    color:var(--text);
+    font-family:"Segoe UI", system-ui, -apple-system, "Helvetica Neue", Roboto, Arial, sans-serif;
+    display:flex; flex-direction:column; align-items:center;
+    padding:16px 12px 34px;
+    overscroll-behavior:none;
+    user-select:none; -webkit-user-select:none;
+  }
+  .wrap{width:min(96vw, 880px); display:flex; flex-direction:column; gap:14px;}
+  button{font-family:inherit; cursor:pointer; border:none; color:var(--text); background:none;}
+  button:focus-visible{outline:2px solid var(--accent); outline-offset:2px;}
+
+  /* ---------- screens ---------- */
+  .screen{display:none; flex-direction:column; gap:14px; animation:screenIn .28s ease both;}
+  .screen.active{display:flex;}
+  @keyframes screenIn{from{opacity:0; transform:translateY(8px);} to{opacity:1; transform:none;}}
+
+  /* ---------- title screen ---------- */
+  .logo{text-align:center; padding:10px 0 2px;}
+  .logo-tiles{display:flex; justify-content:center; gap:6px; margin-bottom:12px;}
+  .logo-tiles span{
+    width:44px; height:44px; border-radius:11px; display:flex; align-items:center; justify-content:center;
+    background:var(--panel-2); border:1px solid var(--panel-line);
+    font-size:24px; font-weight:800; letter-spacing:.02em;
+    box-shadow:0 6px 14px rgba(0,0,0,.35);
+  }
+  .logo-tiles span.hot{background:linear-gradient(180deg, var(--accent-hi), var(--accent)); color:#231303; border-color:var(--accent-deep);}
+  .logo h1{font-size:clamp(30px, 6vw, 44px); font-weight:800; letter-spacing:.01em; line-height:1.05;}
+  .logo h1 em{font-style:normal; color:var(--accent);}
+  .logo p{color:var(--muted); margin-top:7px; font-size:15px;}
+  .card{background:linear-gradient(180deg, var(--panel) 0%, #141f31 100%); border:1px solid var(--panel-line); border-radius:var(--radius); padding:16px; box-shadow:var(--shadow);}
+  .card h2{font-size:13px; text-transform:uppercase; letter-spacing:.14em; color:var(--muted); margin-bottom:11px;}
+  .chips{display:flex; flex-wrap:wrap; gap:8px;}
+  .chip-btn{
+    padding:9px 14px; border-radius:999px; background:var(--panel-2); border:1px solid var(--panel-line);
+    font-size:14.5px; font-weight:600; transition:transform .12s ease, background .12s ease, border-color .12s ease;
+  }
+  .chip-btn:hover{transform:translateY(-1px);}
+  .chip-btn.sel{background:linear-gradient(180deg, var(--accent-hi), var(--accent)); color:#231303; border-color:var(--accent-deep);}
+  .seg{display:flex; background:var(--panel-2); border:1px solid var(--panel-line); border-radius:12px; padding:4px; gap:4px;}
+  .seg button{flex:1; padding:9px 0; border-radius:9px; font-size:14.5px; font-weight:700; color:var(--muted); transition:background .12s ease, color .12s ease;}
+  .seg button.sel{background:linear-gradient(180deg, var(--accent-hi), var(--accent)); color:#231303;}
+  .seg small{display:block; font-size:11px; font-weight:600; opacity:.75; margin-top:1px;}
+  .play-btn{
+    margin-top:2px; padding:15px 0; border-radius:14px; font-size:19px; font-weight:800; letter-spacing:.02em;
+    background:linear-gradient(180deg, var(--accent-hi), var(--accent)); color:#231303;
+    box-shadow:0 10px 24px rgba(242,138,36,.35), inset 0 1px 0 rgba(255,255,255,.5);
+    transition:transform .12s ease, box-shadow .12s ease;
+  }
+  .play-btn:hover{transform:translateY(-1px); box-shadow:0 14px 28px rgba(242,138,36,.4), inset 0 1px 0 rgba(255,255,255,.5);}
+  .play-btn:active{transform:translateY(1px);}
+  .best-row{display:flex; gap:8px;}
+  .best-cell{flex:1; text-align:center; background:var(--panel-2); border:1px solid var(--panel-line); border-radius:12px; padding:9px 4px;}
+  .best-cell b{display:block; font-size:17px;}
+  .best-cell span{font-size:11px; text-transform:uppercase; letter-spacing:.1em; color:var(--muted);}
+  .howto{color:var(--muted); font-size:14px; line-height:1.55;}
+  .howto li{margin:3px 0 3px 18px;}
+  .howto b{color:var(--text);}
+
+  /* ---------- game screen ---------- */
+  .topbar{display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap;}
+  .brand-mini{font-weight:800; font-size:17px; letter-spacing:.02em;}
+  .brand-mini em{font-style:normal; color:var(--accent);}
+  .brand-mini small{display:block; font-weight:600; font-size:11.5px; color:var(--muted); letter-spacing:.06em; text-transform:uppercase;}
+  .stat-pills{display:flex; gap:8px; align-items:center;}
+  .stat{background:var(--panel-2); border:1px solid var(--panel-line); border-radius:999px; padding:6px 13px; font-size:14.5px; font-weight:700; min-width:86px; text-align:center;}
+  .stat small{display:block; font-size:9.5px; letter-spacing:.12em; color:var(--muted); text-transform:uppercase; font-weight:700;}
+  .icon-btn{
+    width:40px; height:40px; border-radius:12px; background:var(--panel-2); border:1px solid var(--panel-line);
+    font-size:18px; display:flex; align-items:center; justify-content:center; transition:transform .12s ease;
+  }
+  .icon-btn:hover{transform:translateY(-1px);}
+  .game-layout{display:flex; flex-direction:column; gap:14px; align-items:center;}
+  @media (min-width:780px){
+    .game-layout{flex-direction:row; align-items:flex-start; justify-content:center;}
+    .side{width:272px; flex:none; display:flex; flex-direction:column; gap:14px;}
+  }
+  .side{display:flex; flex-direction:column; gap:14px; width:100%;}
+  @media (min-width:780px){ .side{width:272px;} }
+
+  /* ---------- board ---------- */
+  .board-shell{position:relative;}
+  .board{
+    position:relative; width:min(92vw, 520px); aspect-ratio:1/1;
+    background:linear-gradient(180deg, #16223a, var(--board));
+    border:1px solid var(--panel-line); border-radius:18px; box-shadow:var(--shadow);
+    touch-action:none; overflow:hidden;
+  }
+  @media (min-width:780px){ .board{width:min(56vw, 540px);} }
+  .pill-layer{position:absolute; inset:0; z-index:1; pointer-events:none;}
+  .pill{position:absolute; border-radius:999px; pointer-events:none;}
+  .pill.sel{background:var(--accent); opacity:.92; box-shadow:0 4px 14px rgba(242,138,36,.45); animation:pillIn .1s ease both;}
+  .pill.found{opacity:.5; animation:foundIn .35s cubic-bezier(.2,1.6,.4,1) both;}
+  @keyframes pillIn{from{filter:brightness(1.35);} to{filter:brightness(1);}}
+  @keyframes foundIn{from{transform:scaleY(.4); opacity:.9;} to{transform:scaleY(1);}}
+  .cells{position:absolute; inset:0; z-index:2; display:grid;}
+  .cell{display:flex; align-items:center; justify-content:center; font-weight:700; color:var(--text); pointer-events:none;}
+  .cell span{display:block; line-height:1;}
+  .cell.in-sel span{color:#ffd9ae; text-shadow:0 0 12px rgba(242,138,36,.65);}
+  .cell.pop span{animation:letterPop .38s cubic-bezier(.2,1.8,.4,1) both;}
+  @keyframes letterPop{0%{transform:scale(1);} 45%{transform:scale(1.45);} 100%{transform:scale(1);}}
+  .cell.hint-flash span{animation:hintFlash .45s ease 3;}
+  @keyframes hintFlash{0%,100%{color:var(--text); transform:scale(1);} 50%{color:var(--accent-hi); transform:scale(1.4);}}
+  .board.shake{animation:boardShake .28s ease;}
+  @keyframes boardShake{0%,100%{transform:none;} 25%{transform:translateX(-5px);} 55%{transform:translateX(5px);} 80%{transform:translateX(-3px);}}
+  .float-score{
+    position:absolute; z-index:5; font-weight:800; font-size:21px; color:var(--accent-hi);
+    text-shadow:0 2px 10px rgba(0,0,0,.6); pointer-events:none; animation:floatUp 0.95s ease-out both;
+  }
+  @keyframes floatUp{from{opacity:0; transform:translateY(6px) scale(.8);} 18%{opacity:1; transform:translateY(0) scale(1.08);} to{opacity:0; transform:translateY(-44px) scale(1);}}
+
+  /* ---------- word list & controls ---------- */
+  .progress-line{font-size:13px; color:var(--muted); letter-spacing:.08em; text-transform:uppercase; font-weight:700; margin-bottom:9px;}
+  .progress-line b{color:var(--accent-hi);}
+  .word-chips{display:flex; flex-wrap:wrap; gap:7px;}
+  .word-chip{
+    padding:6px 11px; border-radius:999px; background:var(--panel-2); border:1px solid var(--panel-line);
+    font-size:13.5px; font-weight:700; letter-spacing:.09em; position:relative; transition:opacity .2s ease, background .2s ease;
+  }
+  .word-chip .w{position:relative;}
+  .word-chip .w::after{
+    content:""; position:absolute; left:-3px; right:-3px; top:54%; height:2.5px; border-radius:2px;
+    background:var(--accent-hi); transform:scaleX(0); transform-origin:left center; transition:transform .3s ease;
+  }
+  .word-chip.found{opacity:.62;}
+  .word-chip.found .w::after{transform:scaleX(1);}
+  .controls{display:flex; gap:8px;}
+  .ctl-btn{
+    flex:1; padding:12px 0; border-radius:12px; font-size:14.5px; font-weight:700;
+    background:var(--panel-2); border:1px solid var(--panel-line); transition:transform .12s ease, opacity .12s ease;
+  }
+  .ctl-btn:hover{transform:translateY(-1px);}
+  .ctl-btn:disabled{opacity:.42; cursor:default; transform:none;}
+  .ctl-btn.primary{background:linear-gradient(180deg, var(--accent-hi), var(--accent)); color:#231303; border-color:var(--accent-deep);}
+
+  /* ---------- overlays ---------- */
+  .overlay{
+    position:fixed; inset:0; z-index:20; display:none; align-items:center; justify-content:center;
+    background:rgba(6,10,18,.72); backdrop-filter:blur(4px); padding:18px;
+  }
+  .overlay.open{display:flex;}
+  .dialog{
+    width:min(92vw, 400px); background:linear-gradient(180deg, var(--panel) 0%, #141f31 100%);
+    border:1px solid var(--panel-line); border-radius:20px; box-shadow:var(--shadow);
+    padding:24px 22px; text-align:center; animation:screenIn .25s ease both;
+  }
+  .dialog h2{font-size:26px; font-weight:800; margin-bottom:4px;}
+  .dialog h2 em{font-style:normal; color:var(--accent);}
+  .dialog .sub{color:var(--muted); font-size:14px; margin-bottom:16px;}
+  .win-stats{display:flex; flex-direction:column; gap:7px; margin-bottom:18px;}
+  .win-stats .row{display:flex; justify-content:space-between; background:var(--panel-2); border:1px solid var(--panel-line); border-radius:11px; padding:9px 14px; font-size:14.5px;}
+  .win-stats .row b{font-size:15.5px;}
+  .win-stats .row.total b{color:var(--accent-hi); font-size:18px;}
+  .best-badge{
+    display:inline-block; margin-bottom:14px; padding:5px 13px; border-radius:999px; font-size:12.5px; font-weight:800;
+    letter-spacing:.08em; text-transform:uppercase; background:rgba(67,201,138,.16); color:var(--good); border:1px solid rgba(67,201,138,.45);
+  }
+  .dialog .btn-col{display:flex; flex-direction:column; gap:9px;}
+  .dialog .btn-col button{padding:13px 0; border-radius:12px; font-size:15.5px; font-weight:700; background:var(--panel-2); border:1px solid var(--panel-line);}
+  .dialog .btn-col button.primary{background:linear-gradient(180deg, var(--accent-hi), var(--accent)); color:#231303; border-color:var(--accent-deep);}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <!-- ================= TITLE SCREEN ================= -->
+  <section id="screen-title" class="screen active">
+    <div class="logo">
+      <div class="logo-tiles" aria-hidden="true"><span>W</span><span>O</span><span>R</span><span class="hot">D</span></div>
+      <h1>Word Search <em>Grid</em></h1>
+      <p>Every grid is freshly generated — and every word is really in there. Drag across the letters to find them all.</p>
+    </div>
+
+    <div class="card">
+      <h2>Theme</h2>
+      <div class="chips" id="theme-chips"></div>
+    </div>
+
+    <div class="card">
+      <h2>Difficulty</h2>
+      <div class="seg" id="diff-seg">
+        <button data-diff="easy">Easy<small>10 × 10 · 8 words</small></button>
+        <button data-diff="medium">Medium<small>12 × 12 · 10 words</small></button>
+        <button data-diff="hard">Hard<small>14 × 14 · 12 words</small></button>
+      </div>
+    </div>
+
+    <button class="play-btn" id="btn-play">▶&nbsp; Start Hunting</button>
+
+    <div class="card">
+      <h2>Your best times</h2>
+      <div class="best-row">
+        <div class="best-cell"><b id="best-easy">—</b><span>Easy</span></div>
+        <div class="best-cell"><b id="best-medium">—</b><span>Medium</span></div>
+        <div class="best-cell"><b id="best-hard">—</b><span>Hard</span></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>How to play</h2>
+      <ul class="howto">
+        <li><b>Drag</b> across letters — in any of 8 directions, forwards or backwards — to select a word.</li>
+        <li>Words hide <b>horizontally, vertically and diagonally</b>. Release on the last letter to lock it in.</li>
+        <li>Longer words score more. Finish fast for a <b>time bonus</b>; hints cost 25 points each.</li>
+        <li>Find every word on the list to clear the grid.</li>
+      </ul>
+    </div>
+  </section>
+
+  <!-- ================= GAME SCREEN ================= -->
+  <section id="screen-game" class="screen">
+    <div class="topbar">
+      <div class="brand-mini">Word Search <em>Grid</em><small id="game-meta">Animals · Easy</small></div>
+      <div class="stat-pills">
+        <div class="stat"><small>Time</small><span id="stat-time">0:00</span></div>
+        <div class="stat"><small>Score</small><span id="stat-score">0</span></div>
+        <button class="icon-btn" id="btn-sound" title="Sound on/off" aria-label="Toggle sound">🔊</button>
+        <button class="icon-btn" id="btn-pause" title="Pause (Esc)" aria-label="Pause">⏸</button>
+      </div>
+    </div>
+
+    <div class="game-layout">
+      <div class="board-shell">
+        <div class="board" id="board">
+          <div class="pill-layer" id="pill-layer"></div>
+          <div class="cells" id="cells"></div>
+        </div>
+      </div>
+      <div class="side">
+        <div class="card">
+          <div class="progress-line">Found <b id="found-count">0</b> / <span id="total-count">8</span> words</div>
+          <div class="word-chips" id="word-chips"></div>
+        </div>
+        <div class="controls">
+          <button class="ctl-btn" id="btn-hint">💡 Hint (<span id="hint-left">3</span>)</button>
+          <button class="ctl-btn" id="btn-new">↻ New Puzzle</button>
+          <button class="ctl-btn" id="btn-quit">Menu</button>
+        </div>
+      </div>
+    </div>
+  </section>
+</div>
+
+<!-- ================= PAUSE OVERLAY ================= -->
+<div class="overlay" id="overlay-pause">
+  <div class="dialog">
+    <h2>Paused</h2>
+    <p class="sub">The clock is stopped. The words aren't going anywhere.</p>
+    <div class="btn-col">
+      <button class="primary" id="btn-resume">Resume</button>
+      <button id="btn-restart">Restart Puzzle</button>
+      <button id="btn-pause-quit">Back to Menu</button>
+    </div>
+  </div>
+</div>
+
+<!-- ================= WIN OVERLAY ================= -->
+<div class="overlay" id="overlay-win">
+  <div class="dialog">
+    <h2>Grid <em>Cleared!</em></h2>
+    <p class="sub" id="win-sub">Every word found.</p>
+    <div id="win-best"></div>
+    <div class="win-stats">
+      <div class="row"><span>Time</span><b id="win-time">0:00</b></div>
+      <div class="row"><span>Word points</span><b id="win-words">0</b></div>
+      <div class="row"><span>Time bonus</span><b id="win-bonus">0</b></div>
+      <div class="row"><span>Hints used</span><b id="win-hints">0</b></div>
+      <div class="row total"><span>Final score</span><b id="win-score">0</b></div>
+    </div>
+    <div class="btn-col">
+      <button class="primary" id="btn-again">Play Again</button>
+      <button id="btn-win-menu">Change Theme</button>
+    </div>
+  </div>
+</div>
+
+<script>
+"use strict";
+/* ============================================================
+   WORD SEARCH GRID — core logic (DOM-free, Node-testable)
+   Word banks, the guaranteed-placement generator, selection
+   matching and scoring live here with zero DOM access, so the
+   headless test harness in tests/run-tests.mjs can extract
+   this exact code between the markers and exercise it.
+   ============================================================ */
+// === CORE LOGIC START ===
+const WS_THEMES = {
+  "Animals":    ["ELEPHANT","GIRAFFE","DOLPHIN","PENGUIN","CHEETAH","BUFFALO","OCTOPUS","SPARROW","HAMSTER","LEOPARD","RACCOON","TURTLE","WALRUS","ZEBRA","MONKEY","JAGUAR","BEAVER","OTTER"],
+  "Food":       ["SPAGHETTI","AVOCADO","BROCCOLI","PANCAKE","MUFFIN","CARROT","BANANA","ORANGE","CHEESE","BUTTER","GARLIC","PEPPER","SALMON","YOGURT","WAFFLE","PRETZEL","NOODLE","BURGER"],
+  "Travel":     ["PASSPORT","LUGGAGE","AIRPORT","JOURNEY","BACKPACK","SOUVENIR","TICKET","CAMERA","HOSTEL","CRUISE","ISLAND","MUSEUM","SUBWAY","VOYAGE","HARBOR","COMPASS","GUIDE","MAP"],
+  "Technology": ["COMPUTER","KEYBOARD","INTERNET","SOFTWARE","BROWSER","ROBOT","LASER","PIXEL","SERVER","LAPTOP","TABLET","STREAM","CODING","GAMING","SENSOR","MODEM","CABLE","CHIP"],
+  "Sports":     ["FOOTBALL","BASEBALL","TENNIS","SOCCER","HOCKEY","BOXING","SKIING","SURFING","CYCLING","RUNNING","ARCHERY","FENCING","SAILING","DIVING","KARATE","JUDO","GOLF","RUGBY"],
+  "Nature":     ["MOUNTAIN","RIVER","FOREST","DESERT","OCEAN","MEADOW","VALLEY","GLACIER","VOLCANO","RAINBOW","THUNDER","BREEZE","SUNSET","WILLOW","CACTUS","LAGOON","CANYON","STREAM"],
+  "School":     ["NOTEBOOK","PENCIL","ERASER","RULER","TEACHER","STUDENT","LESSON","LIBRARY","SCIENCE","HISTORY","ATLAS","GLOBE","MARKER","CRAYON","DESK","BOOK","EXAM","BELL"],
+  "Space":      ["ASTRONAUT","TELESCOPE","PLANET","GALAXY","COMET","METEOR","ORBIT","LUNAR","SOLAR","NEPTUNE","JUPITER","VENUS","SATURN","URANUS","ROCKET","COSMOS","ECLIPSE","GRAVITY"]
+};
+const WS_DIFFICULTIES = {
+  easy:   { label:"Easy",   size:10, wordCount:8,  parPerWord:50 },
+  medium: { label:"Medium", size:12, wordCount:10, parPerWord:45 },
+  hard:   { label:"Hard",   size:14, wordCount:12, parPerWord:40 }
+};
+/* The 8 hunt directions: E, S, SE, SW, W, N, NW, NE */
+const WS_DIRS = [[0,1],[1,0],[1,1],[1,-1],[0,-1],[-1,0],[-1,-1],[-1,1]];
+const WS_HINT_COST = 25;
+const WS_MAX_HINTS = 3;
+const WS_LETTERS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+
+/* mulberry32 — tiny seeded RNG so tests are reproducible */
+function wsRng(seed){
+  let a = seed >>> 0;
+  return function(){
+    a |= 0; a = (a + 0x6D2B79F5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+function wsShuffle(arr, rng){
+  for (let i = arr.length - 1; i > 0; i--){
+    const j = Math.floor(rng() * (i + 1));
+    const t = arr[i]; arr[i] = arr[j]; arr[j] = t;
+  }
+  return arr;
+}
+/* Pick this puzzle's words: only words that fit the grid, longest first
+   (long words are hardest to place, so they go down while it's empty). */
+function wsPickWords(themeName, difficultyKey, rng){
+  const diff = WS_DIFFICULTIES[difficultyKey];
+  const bank = WS_THEMES[themeName].filter(function(w){ return w.length <= diff.size; });
+  const pool = wsShuffle(bank.slice(), rng);
+  return pool.slice(0, diff.wordCount).sort(function(a, b){ return b.length - a.length; });
+}
+function wsCanPlace(grid, size, word, r, c, dr, dc){
+  for (let i = 0; i < word.length; i++){
+    const rr = r + dr * i, cc = c + dc * i;
+    if (rr < 0 || cc < 0 || rr >= size || cc >= size) return false;
+    const cell = grid[rr][cc];
+    if (cell !== null && cell !== word[i]) return false;
+  }
+  return true;
+}
+function wsCandidates(grid, size, word, rng){
+  const list = [];
+  for (let d = 0; d < WS_DIRS.length; d++){
+    const dr = WS_DIRS[d][0], dc = WS_DIRS[d][1];
+    for (let r = 0; r < size; r++)
+      for (let c = 0; c < size; c++)
+        if (wsCanPlace(grid, size, word, r, c, dr, dc)) list.push([r, c, dr, dc]);
+  }
+  return wsShuffle(list, rng);
+}
+/* Backtracking placer: tries shuffled candidate spots per word and
+   unwinds when a later word gets stuck. Returns placements or null. */
+function wsTryPlace(grid, size, words, rng){
+  const placed = [];
+  function rec(i){
+    if (i === words.length) return true;
+    const word = words[i];
+    const cands = wsCandidates(grid, size, word, rng);
+    const limit = Math.min(cands.length, 240);
+    for (let k = 0; k < limit; k++){
+      const r = cands[k][0], c = cands[k][1], dr = cands[k][2], dc = cands[k][3];
+      const touched = {};
+      for (let j = 0; j < word.length; j++) touched[r + dr * j] = true;
+      const saved = Object.keys(touched).map(function(rr){ return [Number(rr), grid[Number(rr)].slice()]; });
+      for (let j = 0; j < word.length; j++) grid[r + dr * j][c + dc * j] = word[j];
+      placed.push({ word: word, row: r, col: c, dr: dr, dc: dc });
+      if (rec(i + 1)) return true;
+      placed.pop();
+      for (let s = 0; s < saved.length; s++) grid[saved[s][0]] = saved[s][1];
+    }
+    return false;
+  }
+  return rec(0) ? placed : null;
+}
+/* Generate a complete puzzle. Every returned word is guaranteed placed:
+   randomised backtracking first, a deterministic first-fit sweep as the
+   structural fallback, and only then are the gaps filled with letters. */
+function wsGenerate(themeName, difficultyKey, rng){
+  rng = rng || Math.random;
+  const diff = WS_DIFFICULTIES[difficultyKey];
+  const size = diff.size;
+  const words = wsPickWords(themeName, difficultyKey, rng);
+  let grid = null, placed = null;
+  for (let attempt = 0; attempt < 80 && !placed; attempt++){
+    grid = [];
+    for (let r = 0; r < size; r++) grid.push(new Array(size).fill(null));
+    placed = wsTryPlace(grid, size, words, rng);
+  }
+  if (!placed){
+    grid = [];
+    for (let r = 0; r < size; r++) grid.push(new Array(size).fill(null));
+    placed = [];
+    for (let wi = 0; wi < words.length; wi++){
+      const word = words[wi];
+      let done = false;
+      for (let d = 0; d < WS_DIRS.length && !done; d++){
+        const dr = WS_DIRS[d][0], dc = WS_DIRS[d][1];
+        for (let r = 0; r < size && !done; r++){
+          for (let c = 0; c < size && !done; c++){
+            if (wsCanPlace(grid, size, word, r, c, dr, dc)){
+              for (let j = 0; j < word.length; j++) grid[r + dr * j][c + dc * j] = word[j];
+              placed.push({ word: word, row: r, col: c, dr: dr, dc: dc });
+              done = true;
+            }
+          }
+        }
+      }
+      if (!done) throw new Error("wsGenerate: could not place " + word);
+    }
+  }
+  for (let r = 0; r < size; r++)
+    for (let c = 0; c < size; c++)
+      if (grid[r][c] === null) grid[r][c] = WS_LETTERS[Math.floor(rng() * 26)];
+  return { theme: themeName, difficulty: difficultyKey, size: size, grid: grid, placed: placed };
+}
+/* Cells along a straight line between two cells (one of the 8
+   directions), or null when the pair isn't a legal straight line. */
+function wsLineCells(r1, c1, r2, c2){
+  const dr = r2 - r1, dc = c2 - c1;
+  if (dr === 0 && dc === 0) return [{ r: r1, c: c1 }];
+  if (!(dr === 0 || dc === 0 || Math.abs(dr) === Math.abs(dc))) return null;
+  const steps = Math.max(Math.abs(dr), Math.abs(dc));
+  const sr = Math.sign(dr), sc = Math.sign(dc);
+  const cells = [];
+  for (let i = 0; i <= steps; i++) cells.push({ r: r1 + sr * i, c: c1 + sc * i });
+  return cells;
+}
+function wsEntryCells(entry){
+  const cells = [];
+  for (let i = 0; i < entry.word.length; i++)
+    cells.push({ r: entry.row + entry.dr * i, c: entry.col + entry.dc * i });
+  return cells;
+}
+/* Match a player selection against the placed words. A selection that
+   spells a word backwards counts — hunting in reverse is half the fun. */
+function wsMatchSelection(grid, placed, cells){
+  if (!cells || cells.length < 2) return null;
+  let s = "";
+  for (let i = 0; i < cells.length; i++) s += grid[cells[i].r][cells[i].c];
+  const rev = s.split("").reverse().join("");
+  for (let i = 0; i < placed.length; i++)
+    if (placed[i].word === s || placed[i].word === rev) return placed[i];
+  return null;
+}
+/* Brute-force independent search — used by the tests to prove every
+   placed word really is findable in the finished grid. */
+function wsFindWord(grid, size, word){
+  for (let r = 0; r < size; r++){
+    for (let c = 0; c < size; c++){
+      for (let d = 0; d < WS_DIRS.length; d++){
+        const dr = WS_DIRS[d][0], dc = WS_DIRS[d][1];
+        let i = 0;
+        while (i < word.length){
+          const rr = r + dr * i, cc = c + dc * i;
+          if (rr < 0 || cc < 0 || rr >= size || cc >= size || grid[rr][cc] !== word[i]) break;
+          i++;
+        }
+        if (i === word.length) return true;
+      }
+    }
+  }
+  return false;
+}
+/* ---- scoring ---- */
+function wsWordScore(word){ return word.length * 10; }
+function wsTimeBonus(elapsedSec, difficultyKey){
+  const d = WS_DIFFICULTIES[difficultyKey];
+  return Math.max(0, d.wordCount * d.parPerWord - Math.floor(elapsedSec));
+}
+function wsFinalScore(wordPoints, elapsedSec, difficultyKey, hintsUsed){
+  return Math.max(0, wordPoints + wsTimeBonus(elapsedSec, difficultyKey) - hintsUsed * WS_HINT_COST);
+}
+function wsIsComplete(placed, foundCount){ return foundCount >= placed.length; }
+
+const WS_CORE = {
+  THEMES: WS_THEMES, DIFFICULTIES: WS_DIFFICULTIES, DIRS: WS_DIRS,
+  HINT_COST: WS_HINT_COST, MAX_HINTS: WS_MAX_HINTS,
+  rng: wsRng, shuffle: wsShuffle, pickWords: wsPickWords, canPlace: wsCanPlace,
+  generate: wsGenerate, lineCells: wsLineCells, entryCells: wsEntryCells,
+  matchSelection: wsMatchSelection, findWord: wsFindWord,
+  wordScore: wsWordScore, timeBonus: wsTimeBonus, finalScore: wsFinalScore,
+  isComplete: wsIsComplete
+};
+// === CORE LOGIC END ===
+</script>
+
+<script>
+"use strict";
+/* ============================================================
+   WORD SEARCH GRID — sound + UI layer
+   Everything DOM lives here; all rules live in the core above.
+   ============================================================ */
+
+/* Portal ad-break hook: portals wire their SDK into this at
+   submission time (per-portal builds). Called at natural breaks
+   only — a fresh puzzle and a cleared grid. No-op in this build. */
+window.onAdBreakPoint = window.onAdBreakPoint || function(){};
+
+/* ---------------- sound (WebAudio synth, no files) ---------------- */
+const Sound = (function(){
+  let ctx = null, master = null;
+  let muted = false;
+  try { muted = localStorage.getItem("wsg-muted") === "1"; } catch (e) {}
+  let lastTick = 0;
+  function ensure(){
+    if (!ctx){
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return false;
+      ctx = new AC();
+      master = ctx.createGain();
+      master.gain.value = 0.45;
+      master.connect(ctx.destination);
+    }
+    if (ctx.state === "suspended") ctx.resume();
+    return true;
+  }
+  function tone(freq, dur, type, vol, delay, slideTo){
+    if (muted || !ensure()) return;
+    const t0 = ctx.currentTime + (delay || 0);
+    const osc = ctx.createOscillator(), g = ctx.createGain();
+    osc.type = type || "sine";
+    osc.frequency.setValueAtTime(freq, t0);
+    if (slideTo) osc.frequency.exponentialRampToValueAtTime(slideTo, t0 + dur);
+    g.gain.setValueAtTime(0.0001, t0);
+    g.gain.exponentialRampToValueAtTime(vol || 0.18, t0 + 0.012);
+    g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+    osc.connect(g); g.connect(master);
+    osc.start(t0); osc.stop(t0 + dur + 0.05);
+  }
+  return {
+    get muted(){ return muted; },
+    toggle(){
+      muted = !muted;
+      try { localStorage.setItem("wsg-muted", muted ? "1" : "0"); } catch (e) {}
+      return muted;
+    },
+    unlock(){ ensure(); },
+    click(){ tone(740, 0.05, "triangle", 0.12); },
+    /* selection tick — pitch climbs as the drag gets longer */
+    tick(len){
+      const now = performance.now();
+      if (now - lastTick < 45) return;
+      lastTick = now;
+      tone(480 + Math.min(len, 14) * 26, 0.045, "triangle", 0.07);
+    },
+    /* found-word chime: a rising two-note pluck, higher each word */
+    found(n){
+      const base = 523 * Math.pow(1.045, Math.min(n, 10));
+      tone(base, 0.14, "sine", 0.2);
+      tone(base * 1.25, 0.16, "sine", 0.18, 0.06);
+      tone(base * 1.5, 0.22, "triangle", 0.12, 0.12);
+    },
+    buzz(){ tone(150, 0.16, "sawtooth", 0.1, 0, 110); },
+    hint(){ tone(880, 0.1, "sine", 0.14); tone(1174, 0.14, "sine", 0.12, 0.08); },
+    win(){
+      const seq = [523, 659, 784, 1047, 1319];
+      for (let i = 0; i < seq.length; i++) tone(seq[i], 0.24, "triangle", 0.16, i * 0.09);
+    }
+  };
+})();
+
+/* ---------------- tiny DOM helpers ---------------- */
+function $(id){ return document.getElementById(id); }
+function fmtTime(sec){
+  sec = Math.max(0, Math.floor(sec));
+  return Math.floor(sec / 60) + ":" + String(sec % 60).padStart(2, "0");
+}
+const FOUND_COLORS = ["#f28a24","#38b6a5","#e35d6a","#8a7be0","#3f9be0","#69b44c","#e0a51f","#d96cc0","#4cc3d9","#ef8354","#9bc53d","#5bc0eb"];
+const THEME_ICONS = { "Animals":"🐾", "Food":"🍔", "Travel":"✈️", "Technology":"💻", "Sports":"⚽", "Nature":"🌲", "School":"🎒", "Space":"🚀" };
+
+/* ---------------- persistent prefs + best times ---------------- */
+function loadPref(key, fallback){
+  try { const v = localStorage.getItem(key); return v === null ? fallback : v; } catch (e) { return fallback; }
+}
+function savePref(key, v){ try { localStorage.setItem(key, v); } catch (e) {} }
+function bestKey(diff){ return "wsg-best-" + diff; }
+function getBest(diff){
+  const v = Number(loadPref(bestKey(diff), ""));
+  return v > 0 ? v : null;
+}
+function setBest(diff, sec){
+  const cur = getBest(diff);
+  if (cur === null || sec < cur){ savePref(bestKey(diff), String(Math.floor(sec))); return true; }
+  return false;
+}
+
+/* ---------------- game state ---------------- */
+let selTheme = loadPref("wsg-theme", "Animals");
+if (!WS_CORE.THEMES[selTheme]) selTheme = "Animals";
+let selDiff = loadPref("wsg-diff", "easy");
+if (!WS_CORE.DIFFICULTIES[selDiff]) selDiff = "easy";
+
+let game = null;        // active game state, null on the title screen
+let cellEls = [];       // [r][c] -> cell element
+let chipEls = {};       // word -> chip element
+let foundPills = [];    // { entry, el } for resize re-layout
+let selPill = null;     // live selection pill element
+let selecting = false;
+let selStart = null;    // { r, c }
+let selCells = [];      // current selection cells
+let lastSelEndKey = "";
+
+const boardEl = $("board"), cellsEl = $("cells"), pillLayer = $("pill-layer");
+
+/* ---------------- title screen ---------------- */
+function buildTitleControls(){
+  const wrap = $("theme-chips");
+  wrap.innerHTML = "";
+  Object.keys(WS_CORE.THEMES).forEach(function(name){
+    const b = document.createElement("button");
+    b.className = "chip-btn" + (name === selTheme ? " sel" : "");
+    b.textContent = (THEME_ICONS[name] || "") + " " + name;
+    b.addEventListener("click", function(){
+      selTheme = name; savePref("wsg-theme", name);
+      Sound.click();
+      wrap.querySelectorAll(".chip-btn").forEach(function(x){ x.classList.remove("sel"); });
+      b.classList.add("sel");
+    });
+    wrap.appendChild(b);
+  });
+  const seg = $("diff-seg");
+  seg.querySelectorAll("button").forEach(function(b){
+    b.classList.toggle("sel", b.dataset.diff === selDiff);
+    b.addEventListener("click", function(){
+      selDiff = b.dataset.diff; savePref("wsg-diff", selDiff);
+      Sound.click();
+      seg.querySelectorAll("button").forEach(function(x){ x.classList.remove("sel"); });
+      b.classList.add("sel");
+    });
+  });
+  refreshBestRow();
+}
+function refreshBestRow(){
+  ["easy","medium","hard"].forEach(function(d){
+    const best = getBest(d);
+    $("best-" + d).textContent = best === null ? "—" : fmtTime(best);
+  });
+}
+
+/* ---------------- game setup ---------------- */
+function showScreen(id){
+  document.querySelectorAll(".screen").forEach(function(s){ s.classList.remove("active"); });
+  $(id).classList.add("active");
+}
+function startGame(){
+  Sound.unlock();
+  const puzzle = WS_CORE.generate(selTheme, selDiff);
+  game = {
+    puzzle: puzzle,
+    found: new Set(),
+    wordPoints: 0,
+    hintsLeft: WS_CORE.MAX_HINTS,
+    hintsUsed: 0,
+    elapsed: 0, baseElapsed: 0, startStamp: 0,
+    timerId: null, paused: false, won: false
+  };
+  selecting = false; selCells = []; foundPills = []; selPill = null;
+  $("game-meta").textContent = puzzle.theme + " · " + WS_CORE.DIFFICULTIES[puzzle.difficulty].label;
+  $("total-count").textContent = puzzle.placed.length;
+  $("found-count").textContent = "0";
+  $("hint-left").textContent = game.hintsLeft;
+  $("btn-hint").disabled = false;
+  updateScore(0);
+  buildBoard();
+  buildChips();
+  showScreen("screen-game");
+  startTimer();
+  if (window.onAdBreakPoint) window.onAdBreakPoint();
+}
+function buildBoard(){
+  const size = game.puzzle.size;
+  cellsEl.innerHTML = "";
+  pillLayer.innerHTML = "";
+  cellsEl.style.gridTemplateColumns = "repeat(" + size + ", 1fr)";
+  cellsEl.style.gridTemplateRows = "repeat(" + size + ", 1fr)";
+  cellEls = [];
+  for (let r = 0; r < size; r++){
+    cellEls.push([]);
+    for (let c = 0; c < size; c++){
+      const d = document.createElement("div");
+      d.className = "cell";
+      const s = document.createElement("span");
+      s.textContent = game.puzzle.grid[r][c];
+      d.appendChild(s);
+      cellsEl.appendChild(d);
+      cellEls[r].push(d);
+    }
+  }
+  fitLetters();
+}
+function fitLetters(){
+  if (!game) return;
+  const cs = boardEl.clientWidth / game.puzzle.size;
+  const px = Math.max(11, Math.floor(cs * 0.52));
+  cellsEl.querySelectorAll(".cell span").forEach(function(s){ s.style.fontSize = px + "px"; });
+}
+function buildChips(){
+  const wrap = $("word-chips");
+  wrap.innerHTML = "";
+  chipEls = {};
+  /* display order: alphabetical, not placement order — no free hints */
+  const words = game.puzzle.placed.map(function(e){ return e.word; }).sort();
+  words.forEach(function(w){
+    const chip = document.createElement("div");
+    chip.className = "word-chip";
+    const inner = document.createElement("span");
+    inner.className = "w";
+    inner.textContent = w;
+    chip.appendChild(inner);
+    wrap.appendChild(chip);
+    chipEls[w] = chip;
+  });
+}
+function updateScore(finalScore){
+  $("stat-score").textContent = finalScore !== undefined
+    ? finalScore
+    : Math.max(0, game.wordPoints - game.hintsUsed * WS_CORE.HINT_COST);
+}
+
+/* ---------------- timer ---------------- */
+function startTimer(){
+  stopTimer();
+  game.startStamp = Date.now();
+  game.timerId = setInterval(function(){
+    if (!game || game.paused || game.won) return;
+    game.elapsed = game.baseElapsed + (Date.now() - game.startStamp) / 1000;
+    $("stat-time").textContent = fmtTime(game.elapsed);
+  }, 200);
+  $("stat-time").textContent = fmtTime(game.baseElapsed);
+}
+function stopTimer(){
+  if (game && game.timerId){ clearInterval(game.timerId); game.timerId = null; }
+}
+function pauseGame(){
+  if (!game || game.won || game.paused) return;
+  game.baseElapsed = game.elapsed;
+  game.paused = true;
+  stopTimer();
+  clearSelection();
+  $("overlay-pause").classList.add("open");
+}
+function resumeGame(){
+  if (!game) return;
+  game.paused = false;
+  $("overlay-pause").classList.remove("open");
+  startTimer();
+}
+
+/* ---------------- selection + pills ---------------- */
+function cellSize(){ return boardEl.clientWidth / game.puzzle.size; }
+function positionPill(el, cells){
+  const cs = cellSize();
+  const a = cells[0], b = cells[cells.length - 1];
+  const x1 = (a.c + 0.5) * cs, y1 = (a.r + 0.5) * cs;
+  const x2 = (b.c + 0.5) * cs, y2 = (b.r + 0.5) * cs;
+  const h = cs * 0.78;
+  const len = Math.hypot(x2 - x1, y2 - y1) + h;
+  const ang = Math.atan2(y2 - y1, x2 - x1) * 180 / Math.PI;
+  el.style.width = len + "px";
+  el.style.height = h + "px";
+  el.style.left = (x1 - h / 2) + "px";
+  el.style.top = (y1 - h / 2) + "px";
+  el.style.transformOrigin = (h / 2) + "px 50%";
+  el.style.transform = "rotate(" + ang + "deg)";
+}
+function renderSelection(){
+  cellEls.flat().forEach(function(el){ el.classList.remove("in-sel"); });
+  selCells.forEach(function(cell){ cellEls[cell.r][cell.c].classList.add("in-sel"); });
+  if (selCells.length >= 2){
+    if (!selPill){
+      selPill = document.createElement("div");
+      selPill.className = "pill sel";
+      pillLayer.appendChild(selPill);
+    }
+    positionPill(selPill, selCells);
+  } else if (selPill){
+    selPill.remove(); selPill = null;
+  }
+}
+function clearSelection(){
+  selecting = false; selStart = null; selCells = []; lastSelEndKey = "";
+  cellEls.flat().forEach(function(el){ el.classList.remove("in-sel"); });
+  if (selPill){ selPill.remove(); selPill = null; }
+}
+function layoutPills(){
+  foundPills.forEach(function(fp){ positionPill(fp.el, WS_CORE.entryCells(fp.entry)); });
+  if (selPill && selCells.length >= 2) positionPill(selPill, selCells);
+  fitLetters();
+}
+/* Snap a pointer position to the nearest of the 8 directions from the
+   drag start, so diagonal hunts feel deliberate instead of wobbly. */
+function snappedEnd(e){
+  const rect = boardEl.getBoundingClientRect();
+  const cs = rect.width / game.puzzle.size;
+  const fx = (e.clientX - rect.left) / cs, fy = (e.clientY - rect.top) / cs;
+  const sx = selStart.c + 0.5, sy = selStart.r + 0.5;
+  const vx = fx - sx, vy = fy - sy;
+  if (Math.hypot(vx, vy) < 0.45) return { r: selStart.r, c: selStart.c };
+  const stepA = Math.PI / 4;
+  const snapped = Math.round(Math.atan2(vy, vx) / stepA) * stepA;
+  const dc = Math.round(Math.cos(snapped)), dr = Math.round(Math.sin(snapped));
+  let steps = Math.round(vx * Math.cos(snapped) + vy * Math.sin(snapped));
+  if (steps < 0) steps = 0;
+  const size = game.puzzle.size;
+  while (steps > 0){
+    const r = selStart.r + dr * steps, c = selStart.c + dc * steps;
+    if (r >= 0 && c >= 0 && r < size && c < size) break;
+    steps--;
+  }
+  return { r: selStart.r + dr * steps, c: selStart.c + dc * steps };
+}
+function cellFromEvent(e){
+  const rect = boardEl.getBoundingClientRect();
+  const cs = rect.width / game.puzzle.size;
+  const c = Math.floor((e.clientX - rect.left) / cs);
+  const r = Math.floor((e.clientY - rect.top) / cs);
+  const size = game.puzzle.size;
+  if (r < 0 || c < 0 || r >= size || c >= size) return null;
+  return { r: r, c: c };
+}
+boardEl.addEventListener("pointerdown", function(e){
+  if (!game || game.paused || game.won) return;
+  Sound.unlock();
+  const cell = cellFromEvent(e);
+  if (!cell) return;
+  e.preventDefault();
+  selecting = true;
+  selStart = cell;
+  selCells = [cell];
+  lastSelEndKey = cell.r + "," + cell.c;
+  try { boardEl.setPointerCapture(e.pointerId); } catch (err) {}
+  renderSelection();
+  Sound.tick(1);
+});
+boardEl.addEventListener("pointermove", function(e){
+  if (!selecting || !game) return;
+  const end = snappedEnd(e);
+  const key = end.r + "," + end.c;
+  if (key === lastSelEndKey) return;
+  lastSelEndKey = key;
+  selCells = WS_CORE.lineCells(selStart.r, selStart.c, end.r, end.c) || [selStart];
+  renderSelection();
+  Sound.tick(selCells.length);
+});
+function finishSelection(){
+  if (!selecting || !game) return;
+  const cells = selCells;
+  selecting = false;
+  if (cells.length >= 2){
+    const entry = WS_CORE.matchSelection(game.puzzle.grid, game.puzzle.placed, cells);
+    if (entry && !game.found.has(entry.word)){
+      onWordFound(entry);
+      clearSelection();
+      return;
+    }
+    if (cells.length >= 3){ Sound.buzz(); boardEl.classList.remove("shake"); void boardEl.offsetWidth; boardEl.classList.add("shake"); }
+  }
+  clearSelection();
+}
+boardEl.addEventListener("pointerup", finishSelection);
+boardEl.addEventListener("pointercancel", function(){ clearSelection(); });
+
+/* ---------------- finding words ---------------- */
+function floatScore(text, cells){
+  const cs = cellSize();
+  const mid = cells[Math.floor(cells.length / 2)];
+  const d = document.createElement("div");
+  d.className = "float-score";
+  d.textContent = text;
+  d.style.left = ((mid.c + 0.5) * cs - 22) + "px";
+  d.style.top = ((mid.r + 0.5) * cs - 30) + "px";
+  boardEl.appendChild(d);
+  setTimeout(function(){ d.remove(); }, 980);
+}
+function onWordFound(entry){
+  game.found.add(entry.word);
+  const pts = WS_CORE.wordScore(entry.word);
+  game.wordPoints += pts;
+  const cells = WS_CORE.entryCells(entry);
+  const pill = document.createElement("div");
+  pill.className = "pill found";
+  pill.style.background = FOUND_COLORS[(game.found.size - 1) % FOUND_COLORS.length];
+  pillLayer.appendChild(pill);
+  positionPill(pill, cells);
+  foundPills.push({ entry: entry, el: pill });
+  cells.forEach(function(cell){ cellEls[cell.r][cell.c].classList.add("pop"); });
+  setTimeout(function(){ cells.forEach(function(cell){ cellEls[cell.r][cell.c].classList.remove("pop"); }); }, 420);
+  const chip = chipEls[entry.word];
+  if (chip) chip.classList.add("found");
+  $("found-count").textContent = game.found.size;
+  updateScore();
+  floatScore("+" + pts, cells);
+  Sound.found(game.found.size);
+  if (WS_CORE.isComplete(game.puzzle.placed, game.found.size)){
+    game.won = true;
+    game.baseElapsed = game.elapsed;
+    stopTimer();
+    setTimeout(showWin, 650);
+  }
+}
+function showWin(){
+  if (!game) return;
+  const elapsed = Math.floor(game.elapsed);
+  const bonus = WS_CORE.timeBonus(elapsed, game.puzzle.difficulty);
+  const finalScore = WS_CORE.finalScore(game.wordPoints, elapsed, game.puzzle.difficulty, game.hintsUsed);
+  const isBest = setBest(game.puzzle.difficulty, elapsed);
+  $("win-sub").textContent = game.puzzle.theme + " · " + WS_CORE.DIFFICULTIES[game.puzzle.difficulty].label + " — every word found.";
+  $("win-best").innerHTML = isBest ? '<span class="best-badge">★ New best time</span>' : "";
+  $("win-time").textContent = fmtTime(elapsed);
+  $("win-words").textContent = game.wordPoints;
+  $("win-bonus").textContent = "+" + bonus;
+  $("win-hints").textContent = game.hintsUsed + " (−" + (game.hintsUsed * WS_CORE.HINT_COST) + ")";
+  $("win-score").textContent = finalScore;
+  updateScore(finalScore);
+  refreshBestRow();
+  $("overlay-win").classList.add("open");
+  Sound.win();
+  if (window.onAdBreakPoint) window.onAdBreakPoint();
+}
+
+/* ---------------- controls ---------------- */
+$("btn-play").addEventListener("click", function(){ Sound.click(); startGame(); });
+$("btn-pause").addEventListener("click", function(){ Sound.click(); pauseGame(); });
+$("btn-sound").addEventListener("click", function(){
+  const m = Sound.toggle();
+  $("btn-sound").textContent = m ? "🔇" : "🔊";
+});
+$("btn-resume").addEventListener("click", function(){ Sound.click(); resumeGame(); });
+$("btn-restart").addEventListener("click", function(){
+  Sound.click();
+  $("overlay-pause").classList.remove("open");
+  startGame();
+});
+$("btn-pause-quit").addEventListener("click", function(){
+  Sound.click();
+  $("overlay-pause").classList.remove("open");
+  stopTimer(); game = null;
+  showScreen("screen-title");
+});
+$("btn-new").addEventListener("click", function(){ Sound.click(); startGame(); });
+$("btn-quit").addEventListener("click", function(){
+  Sound.click();
+  stopTimer(); game = null;
+  showScreen("screen-title");
+});
+$("btn-again").addEventListener("click", function(){
+  Sound.click();
+  $("overlay-win").classList.remove("open");
+  startGame();
+});
+$("btn-win-menu").addEventListener("click", function(){
+  Sound.click();
+  $("overlay-win").classList.remove("open");
+  game = null;
+  showScreen("screen-title");
+});
+$("btn-hint").addEventListener("click", function(){
+  if (!game || game.paused || game.won || game.hintsLeft <= 0) return;
+  const remaining = game.puzzle.placed.filter(function(e){ return !game.found.has(e.word); });
+  if (!remaining.length) return;
+  const entry = remaining[Math.floor(Math.random() * remaining.length)];
+  const cells = WS_CORE.entryCells(entry);
+  const ends = [cells[0], cells[cells.length - 1]];
+  ends.forEach(function(cell){ cellEls[cell.r][cell.c].classList.add("hint-flash"); });
+  setTimeout(function(){ ends.forEach(function(cell){ cellEls[cell.r][cell.c].classList.remove("hint-flash"); }); }, 1400);
+  game.hintsLeft--; game.hintsUsed++;
+  $("hint-left").textContent = game.hintsLeft;
+  $("btn-hint").disabled = game.hintsLeft <= 0;
+  updateScore();
+  Sound.hint();
+});
+document.addEventListener("keydown", function(e){
+  if ((e.key === "Escape" || e.key === "p" || e.key === "P") && game && !game.won){
+    if (game.paused) resumeGame(); else pauseGame();
+  }
+});
+document.addEventListener("visibilitychange", function(){
+  if (document.hidden) pauseGame();
+});
+window.addEventListener("resize", function(){ if (game) layoutPills(); });
+
+/* ---------------- boot ---------------- */
+$("btn-sound").textContent = Sound.muted ? "🔇" : "🔊";
+buildTitleControls();
+</script>
+</body>
+</html>
